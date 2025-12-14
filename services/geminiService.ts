@@ -182,61 +182,60 @@ export const analyzeVideoAndCreateRevivalPlan = async (
 };
 
 /**
- * Generates a video using Veo based on an image context (image-to-video).
- * We use image-to-video because passing raw video bytes for video-to-video editing 
- * often results in encoding/argument errors via the current API.
+ * Generates an image using Gemini 3 Pro Image Preview based on an image context and prompt.
+ * Adds text overlay to the generated image.
  */
-export const generateVeoVideo = async (
+export const generateRevivalImage = async (
   imageContext: { mimeType: string; data: string },
   prompt: string
 ): Promise<string> => {
     // Ensure we use the latest injected key, trimmed for safety
     const apiKey = process.env.API_KEY?.trim();
     if (!apiKey || apiKey === "undefined" || apiKey === "") {
-        console.error("Invalid API Key state during Veo call");
+        console.error("Invalid API Key state during Image generation call");
         throw new Error("API Key is missing or invalid. Please re-select your key.");
     }
   
     const ai = new GoogleGenAI({ apiKey });
-    const modelId = "veo-3.1-fast-generate-preview";
+    // Using gemini-3-pro-image-preview for high quality text rendering capabilities
+    const modelId = "gemini-3-pro-image-preview";
 
     try {
-      console.log("Starting video generation with prompt:", prompt);
+      console.log("Starting image generation with prompt:", prompt);
       
-      let operation = await ai.models.generateVideos({
+      const response = await ai.models.generateContent({
         model: modelId,
-        prompt: prompt,
-        image: {
-            imageBytes: imageContext.data,
-            mimeType: imageContext.mimeType
+        contents: {
+            parts: [
+                {
+                    inlineData: {
+                        mimeType: imageContext.mimeType,
+                        data: imageContext.data
+                    }
+                },
+                { text: prompt }
+            ]
         },
         config: {
-            numberOfVideos: 1,
-            resolution: '720p',
-            aspectRatio: '16:9'
+            imageConfig: {
+                aspectRatio: "16:9"
+            }
         }
       });
 
-      console.log("Video operation started:", operation);
-
-      // Poll for completion
-      while (!operation.done) {
-        await new Promise(resolve => setTimeout(resolve, 5000)); // Poll every 5s
-        operation = await ai.operations.getVideosOperation({operation: operation});
-        console.log("Polling video status...", operation.metadata);
+      const parts = response.candidates?.[0]?.content?.parts;
+      if (parts) {
+          for (const part of parts) {
+              if (part.inlineData && part.inlineData.data) {
+                  return `data:${part.inlineData.mimeType};base64,${part.inlineData.data}`;
+              }
+          }
       }
-
-      const videoUri = operation.response?.generatedVideos?.[0]?.video?.uri;
-      if (!videoUri) {
-          throw new Error("Video generation completed but no URI returned.");
-      }
-
-      // Return the URI with the API key appended so it can be fetched/played by the frontend
-      // This ensures the same key used for generation is used for retrieval
-      return `${videoUri}&key=${apiKey}`;
+      
+      throw new Error("No image generated in response.");
 
     } catch (error) {
-      console.error("Video generation failed:", error);
+      console.error("Image generation failed:", error);
       throw error;
     }
 };

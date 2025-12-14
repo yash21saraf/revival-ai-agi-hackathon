@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { RevivalStrategy, OutdatedItem } from '../types';
-import { Play, BarChart3, Layers, Info, Video, FileText, Copy, Download, Loader2, Sparkles, PlayCircle } from 'lucide-react';
+import { Play, BarChart3, Layers, Info, Video, FileText, Copy, Download, Loader2, Sparkles, Image as ImageIcon } from 'lucide-react';
 import { BarChart, Bar, XAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts';
-import { generateVeoVideo } from '../services/geminiService';
+import { generateRevivalImage } from '../services/geminiService';
 import Markdown from 'react-markdown';
 
 interface Props {
@@ -14,9 +14,9 @@ interface Props {
 }
 
 const AnalysisDashboard: React.FC<Props> = ({ strategy, imageContext, onReset, youtubeUrl, onAuthError }) => {
-  const [videoUrl, setVideoUrl] = useState<string | null>(null);
-  const [activeVideoLabel, setActiveVideoLabel] = useState<string>("Content Preview");
-  const [isGeneratingVideo, setIsGeneratingVideo] = useState(false);
+  const [generatedImageUrl, setGeneratedImageUrl] = useState<string | null>(null);
+  const [activeVisualLabel, setActiveVisualLabel] = useState<string>("Content Preview");
+  const [isGenerating, setIsGenerating] = useState(false);
   const [activeTab, setActiveTab] = useState<'analysis' | 'plan'>('analysis');
   const [generatingSegmentId, setGeneratingSegmentId] = useState<number | null>(null);
 
@@ -45,9 +45,9 @@ const AnalysisDashboard: React.FC<Props> = ({ strategy, imageContext, onReset, y
   const segments = strategy.segments || [];
 
   const handleGenerateMainIntro = async () => {
-    setIsGeneratingVideo(true);
-    setVideoUrl(null);
-    setActiveVideoLabel("Main Revival Intro");
+    setIsGenerating(true);
+    setGeneratedImageUrl(null);
+    setActiveVisualLabel("Main Revival Thumbnail");
     
     try {
         if (!imageContext) {
@@ -58,28 +58,28 @@ const AnalysisDashboard: React.FC<Props> = ({ strategy, imageContext, onReset, y
         const updatesSummary = outdatedItems
             .slice(0, 3)
             .map(item => `Update: ${item.newTool}`)
-            .join(". ");
+            .join(" | ");
 
         const prompt = `
-            Create a high-quality video intro for a coding tutorial. 
-            Start with the provided image as the base environment. 
-            Overlay futuristic text graphics that appear on screen listing these upgrades: ${updatesSummary}. 
-            The mood is modern, high-tech, and educational. Cinematic camera movement.
+            Create a high-quality 16:9 YouTube thumbnail style image based on this video frame. 
+            The mood should be modern, tech-focused, and professional.
+            Overlay the following text boldly and clearly on the image in a futuristic font: "${updatesSummary}".
+            Ensure the text is legible and vibrant.
         `;
 
-        const result = await generateVeoVideo(imageContext, prompt);
-        setVideoUrl(result);
+        const result = await generateRevivalImage(imageContext, prompt);
+        setGeneratedImageUrl(result);
     } catch (e: any) {
         handleError(e);
     } finally {
-        setIsGeneratingVideo(false);
+        setIsGenerating(false);
     }
   };
 
-  const handleGenerateSegmentVideo = async (item: OutdatedItem, index: number) => {
+  const handleGenerateSegmentImage = async (item: OutdatedItem, index: number) => {
     setGeneratingSegmentId(index);
-    setVideoUrl(null);
-    setActiveVideoLabel(`Update: ${item.oldTool} → ${item.newTool}`);
+    setGeneratedImageUrl(null);
+    setActiveVisualLabel(`Slide: ${item.oldTool} → ${item.newTool}`);
 
     try {
         if (!imageContext) {
@@ -88,13 +88,14 @@ const AnalysisDashboard: React.FC<Props> = ({ strategy, imageContext, onReset, y
         }
 
         const prompt = `
-            Create a technical transition video background based on the reference image. 
-            Overlay large, bold, futuristic text centered on screen: "${item.oldTool} -> ${item.newTool}". 
-            Style: Tech tutorial, clean, motion graphics.
+            Create a presentation slide image based on this context. 
+            Design a "Before vs After" or "Upgrade" comparison layout.
+            Overlay large, bold text centered: "${item.oldTool} -> ${item.newTool}".
+            Use coding/developer aesthetic, dark mode style with neon accents.
         `;
 
-        const result = await generateVeoVideo(imageContext, prompt);
-        setVideoUrl(result);
+        const result = await generateRevivalImage(imageContext, prompt);
+        setGeneratedImageUrl(result);
     } catch (e: any) {
         handleError(e);
     } finally {
@@ -116,10 +117,10 @@ const AnalysisDashboard: React.FC<Props> = ({ strategy, imageContext, onReset, y
         errMsg.includes("API key not valid") ||
         errMsg.includes("API_KEY_INVALID")
     ) {
-            alert("Authorization Error: Please select a valid API Key from a paid project to use Veo features.");
+            alert("Authorization Error: Please select a valid API Key from a paid project to use Gemini generation features.");
             onAuthError();
     } else {
-            alert(`Failed to generate video: ${errMsg.slice(0, 100)}...`);
+            alert(`Failed to generate image: ${errMsg.slice(0, 100)}...`);
     }
   };
 
@@ -234,13 +235,13 @@ const AnalysisDashboard: React.FC<Props> = ({ strategy, imageContext, onReset, y
                 <div className="bg-zinc-900 border border-zinc-800 p-6 rounded-2xl flex flex-col justify-between">
                     <div>
                         <div className="flex items-center space-x-3 mb-2">
-                            <div className={`p-1.5 rounded-full ${isGeneratingVideo ? 'bg-indigo-500/20' : 'bg-zinc-800'}`}>
-                                <Video className={`w-5 h-5 ${isGeneratingVideo ? 'text-indigo-400 animate-pulse' : 'text-zinc-400'}`} />
+                            <div className={`p-1.5 rounded-full ${isGenerating ? 'bg-indigo-500/20' : 'bg-zinc-800'}`}>
+                                <ImageIcon className={`w-5 h-5 ${isGenerating ? 'text-indigo-400 animate-pulse' : 'text-zinc-400'}`} />
                             </div>
-                            <h3 className="text-zinc-400 font-medium">Main Visuals</h3>
+                            <h3 className="text-zinc-400 font-medium">Visual Assets</h3>
                         </div>
                         <div className="mt-4">
-                             {isGeneratingVideo ? (
+                             {isGenerating ? (
                                 <button disabled className="w-full py-2 bg-indigo-600/50 text-white/50 rounded-lg font-medium text-sm flex items-center justify-center gap-2 cursor-wait">
                                     <Loader2 className="w-4 h-4 animate-spin" /> Generating...
                                 </button>
@@ -250,13 +251,13 @@ const AnalysisDashboard: React.FC<Props> = ({ strategy, imageContext, onReset, y
                                     disabled={generatingSegmentId !== null}
                                     className="w-full py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg font-medium text-sm transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
                                 >
-                                    <Sparkles className="w-4 h-4" /> Generate Intro
+                                    <Sparkles className="w-4 h-4" /> Generate Thumbnail
                                 </button>
                              )}
                         </div>
                     </div>
                     <p className="text-xs text-zinc-500 mt-2">
-                        Uses Veo image-to-video for robust generation.
+                        Uses Gemini 3 Pro for high-res image generation with text overlays.
                     </p>
                 </div>
             </div>
@@ -270,7 +271,7 @@ const AnalysisDashboard: React.FC<Props> = ({ strategy, imageContext, onReset, y
                             <div>
                                 <h2 className="text-xl font-semibold text-white">Legacy vs Modern Map</h2>
                                 <p className="text-zinc-400 text-sm mt-1">
-                                    Generate specific visual overlays for each segment using Veo.
+                                    Generate specific visual overlays for each segment using Gemini.
                                 </p>
                             </div>
                         </div>
@@ -297,17 +298,17 @@ const AnalysisDashboard: React.FC<Props> = ({ strategy, imageContext, onReset, y
                                             </td>
                                             <td className="p-4">
                                                 <button 
-                                                    onClick={() => handleGenerateSegmentVideo(item, idx)}
-                                                    disabled={isGeneratingVideo || generatingSegmentId !== null}
+                                                    onClick={() => handleGenerateSegmentImage(item, idx)}
+                                                    disabled={isGenerating || generatingSegmentId !== null}
                                                     className="group flex items-center gap-2 px-3 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white rounded-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed border border-zinc-700 hover:border-indigo-500/50"
-                                                    title="Generate specific overlay video for this segment"
+                                                    title="Generate specific overlay image for this segment"
                                                 >
                                                     {generatingSegmentId === idx ? (
                                                         <Loader2 className="w-4 h-4 animate-spin text-indigo-400" />
                                                     ) : (
-                                                        <PlayCircle className="w-4 h-4 group-hover:text-indigo-400" />
+                                                        <ImageIcon className="w-4 h-4 group-hover:text-indigo-400" />
                                                     )}
-                                                    <span className="text-xs font-medium">Veo Clip</span>
+                                                    <span className="text-xs font-medium">Gen Image</span>
                                                 </button>
                                             </td>
                                             <td className="p-4">
@@ -350,61 +351,55 @@ const AnalysisDashboard: React.FC<Props> = ({ strategy, imageContext, onReset, y
                     <div className="bg-zinc-900 border border-zinc-800 rounded-2xl overflow-hidden flex flex-col h-full min-h-[400px]">
                         <div className="p-4 border-b border-zinc-800 bg-gradient-to-r from-indigo-900/20 to-purple-900/20 flex justify-between items-center">
                             <h2 className="text-lg font-semibold text-white flex items-center gap-2 truncate pr-2">
-                                <span className={`w-2 h-2 rounded-full shrink-0 ${isGeneratingVideo || generatingSegmentId !== null ? 'bg-amber-400 animate-ping' : 'bg-emerald-500'}`}></span>
-                                {activeVideoLabel}
+                                <span className={`w-2 h-2 rounded-full shrink-0 ${isGenerating || generatingSegmentId !== null ? 'bg-amber-400 animate-ping' : 'bg-emerald-500'}`}></span>
+                                {activeVisualLabel}
                             </h2>
                         </div>
                         
                         <div className="p-6 flex-1 flex flex-col items-center justify-center bg-zinc-950/50 relative">
-                            {isGeneratingVideo || generatingSegmentId !== null ? (
+                            {isGenerating || generatingSegmentId !== null ? (
                                 <div className="text-center space-y-6">
                                     <div className="relative mx-auto">
                                         <div className="w-16 h-16 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin"></div>
                                         <div className="absolute inset-0 flex items-center justify-center">
-                                            <Video className="w-6 h-6 text-indigo-400 opacity-50" />
+                                            <ImageIcon className="w-6 h-6 text-indigo-400 opacity-50" />
                                         </div>
                                     </div>
                                     <div>
-                                        <p className="text-white font-medium mb-1">Generating Video with Veo</p>
-                                        <p className="text-zinc-500 text-sm">Processing uploaded video & overlaying text...</p>
+                                        <p className="text-white font-medium mb-1">Generating Image with Gemini</p>
+                                        <p className="text-zinc-500 text-sm">Processing context & applying text overlay...</p>
                                     </div>
                                 </div>
-                            ) : videoUrl ? (
+                            ) : generatedImageUrl ? (
                                 <div className="space-y-4 w-full">
                                     <div className="relative rounded-lg overflow-hidden border border-zinc-800 shadow-2xl bg-black aspect-video">
-                                        <video 
-                                            controls 
-                                            autoPlay 
-                                            loop
+                                        <img 
+                                            src={generatedImageUrl}
+                                            alt="Generated Revival Asset"
                                             className="w-full h-full object-contain"
-                                            src={videoUrl}
-                                        >
-                                            Your browser does not support the video tag.
-                                        </video>
+                                        />
                                     </div>
                                     <div className="flex justify-between items-center">
                                         <span className="text-xs text-emerald-400 font-mono flex items-center gap-1">
                                             <div className="w-1.5 h-1.5 bg-emerald-400 rounded-full animate-pulse"></div>
-                                            VEO_GENERATED
+                                            GEMINI_GENERATED
                                         </span>
                                         <a 
-                                            href={videoUrl} 
-                                            download="revival-preview.mp4"
-                                            target="_blank"
-                                            rel="noreferrer"
+                                            href={generatedImageUrl} 
+                                            download="revival-image.png"
                                             className="text-xs bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white px-3 py-1.5 rounded-lg flex items-center gap-2 transition-colors"
                                         >
-                                            <Download className="w-3 h-3" /> Download MP4
+                                            <Download className="w-3 h-3" /> Download PNG
                                         </a>
                                     </div>
                                 </div>
                             ) : (
                                 <div className="text-center text-zinc-500 p-8 border-2 border-dashed border-zinc-800 rounded-xl max-w-xs">
                                     <div className="bg-zinc-900 p-4 rounded-full inline-flex mb-4">
-                                        <Video className="w-8 h-8 opacity-50" />
+                                        <ImageIcon className="w-8 h-8 opacity-50" />
                                     </div>
-                                    <h3 className="text-zinc-300 font-medium mb-2">No Video Selected</h3>
-                                    <p className="text-sm">Click "Generate Intro" or select a "Veo Clip" from the list to visualize updates.</p>
+                                    <h3 className="text-zinc-300 font-medium mb-2">No Image Selected</h3>
+                                    <p className="text-sm">Click "Generate Thumbnail" or select a "Gen Image" from the list to visualize updates.</p>
                                 </div>
                             )}
                         </div>
