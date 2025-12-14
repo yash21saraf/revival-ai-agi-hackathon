@@ -1,5 +1,6 @@
 import { GoogleGenAI } from "@google/genai";
 import { RevivalStrategy, OutdatedItem } from "../types";
+import { YoutubeVideoDetails } from "./videoUtils";
 
 // Defined as a clear JSON structure example to ensure the model outputs valid JSON without comments
 const SCHEMA_EXAMPLE = `
@@ -41,6 +42,7 @@ const SCHEMA_EXAMPLE = `
 export const analyzeVideoAndCreateRevivalPlan = async (
   youtubeUrl: string,
   frames: { mimeType: string; data: string }[] | null,
+  videoMetadata: YoutubeVideoDetails | null,
   onThinking: (text: string) => void
 ): Promise<RevivalStrategy> => {
   // Trim to avoid whitespace issues
@@ -56,8 +58,17 @@ export const analyzeVideoAndCreateRevivalPlan = async (
     You are a Content Revival Expert for YouTube Developers.
     I am providing a YouTube link: "${youtubeUrl}".
     
+    ${videoMetadata ? `
+    I have already retrieved the official video stats from the YouTube API:
+    - Title: "${videoMetadata.title}"
+    - Published Date: ${videoMetadata.publishDate}
+    - Current View Count: ${videoMetadata.viewCount}
+    - Channel: "${videoMetadata.channelTitle}"
+    - Original Description: "${videoMetadata.description.substring(0, 300)}..."
+    ` : 'I was unable to fetch official stats via API, so please estimate or find them during your research.'}
+    
     Your task is to:
-    1. Research the YouTube link using Google Search to find its *actual* current view count, publish date, and public reception.
+    1. Research the video using Google Search to understand its public reception, comments sentiment, and context.
     2. Analyze the provided keyframes from the video to understand the visual content and segments.
     3. Breakdown the video into small segments based on the visual and research context.
     4. For each segment, add a summary and identify the subject discussed.
@@ -67,7 +78,7 @@ export const analyzeVideoAndCreateRevivalPlan = async (
 
     CRITICAL INSTRUCTION:
     You must "Think Out Loud" before providing the final structured JSON. 
-    1. First, write a detailed analysis inside a <thinking> tag. Explain your research steps, exactly what you found for the view count, and your reasoning for each outdated item.
+    1. First, write a detailed analysis inside a <thinking> tag. Explain your research steps and your reasoning for each outdated item.
     2. Then, provide the final structured data inside a \`\`\`json\`\`\` code block.
     
     The JSON must strictly follow this structure (valid JSON, no comments):
@@ -145,12 +156,21 @@ export const analyzeVideoAndCreateRevivalPlan = async (
     
     // Validate critical fields to prevent "empty dashboard" syndrome
     if (!strategy.originalVideoMetadata) {
-        console.warn("Missing originalVideoMetadata, attempting to reconstruct...");
-        strategy.originalVideoMetadata = {
-            title: "Unknown Title",
-            publishDate: "Unknown Date",
-            currentViews: 0
-        };
+        if (videoMetadata) {
+             // Fallback: use API metadata if model failed to echo it
+             strategy.originalVideoMetadata = {
+                title: videoMetadata.title,
+                publishDate: videoMetadata.publishDate,
+                currentViews: parseInt(videoMetadata.viewCount) || 0
+            };
+        } else {
+            console.warn("Missing originalVideoMetadata, attempting to reconstruct...");
+            strategy.originalVideoMetadata = {
+                title: "Unknown Title",
+                publishDate: "Unknown Date",
+                currentViews: 0
+            };
+        }
     }
 
     return strategy as RevivalStrategy;

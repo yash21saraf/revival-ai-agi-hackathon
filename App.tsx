@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { getYoutubeVideoId, extractFirstFrameFromVideoFile, extractKeyFramesFromVideo } from './services/videoUtils';
+import { getYoutubeVideoId, extractFirstFrameFromVideoFile, extractKeyFramesFromVideo, fetchYoutubeVideoDetails, YoutubeVideoDetails } from './services/videoUtils';
 import { analyzeVideoAndCreateRevivalPlan } from './services/geminiService';
 import { AppState, RevivalStrategy } from './types';
 import AnalysisDashboard from './components/AnalysisDashboard';
@@ -69,13 +69,27 @@ const App: React.FC = () => {
       // 2. Extract sequence of frames for Gemini Analysis (Content Understanding)
       // Reducing to 5 frames to ensure payload is within safe limits for gemini-3-pro-preview
       const analysisFrames = await extractKeyFramesFromVideo(videoFile, 5);
+
+      // 3. Fetch Official YouTube Metadata
+      let ytMetadata: YoutubeVideoDetails | null = null;
+      const videoId = getYoutubeVideoId(youtubeLink);
+      if (videoId) {
+        setThinkingLog("Fetching official video statistics from YouTube API...");
+        ytMetadata = await fetchYoutubeVideoDetails(videoId);
+        if (ytMetadata) {
+            setThinkingLog(prev => prev + `\n\n**YouTube Metadata Found:**\n- Title: ${ytMetadata?.title}\n- Views: ${ytMetadata?.viewCount}\n`);
+        } else {
+            setThinkingLog(prev => prev + `\n\n*Could not fetch official stats (check API key permissions), proceeding with AI research only...*\n`);
+        }
+      }
       
-      // 3. Analyze with Gemini (Show thinking UI)
+      // 4. Analyze with Gemini (Show thinking UI)
       setAppState(AppState.ANALYZING_CONTENT);
       
       const strategy = await analyzeVideoAndCreateRevivalPlan(
         youtubeLink, 
         analysisFrames,
+        ytMetadata,
         (text) => setThinkingLog(text) // Update log in real-time
       );
       

@@ -1,3 +1,11 @@
+export interface YoutubeVideoDetails {
+  title: string;
+  publishDate: string;
+  viewCount: string;
+  channelTitle: string;
+  description: string;
+}
+
 /**
  * Extracts the YouTube Video ID from a given URL.
  */
@@ -5,6 +13,40 @@ export const getYoutubeVideoId = (url: string): string | null => {
   const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=)([^#&?]*).*/;
   const match = url.match(regExp);
   return (match && match[2].length === 11) ? match[2] : null;
+};
+
+/**
+ * Fetches video details directly from YouTube Data API.
+ */
+export const fetchYoutubeVideoDetails = async (videoId: string): Promise<YoutubeVideoDetails | null> => {
+  const apiKey = process.env.API_KEY?.trim();
+  if (!apiKey) return null;
+
+  // YouTube Data API v3 endpoint
+  const url = `https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics&id=${videoId}&key=${apiKey}`;
+
+  try {
+    const response = await fetch(url);
+    if (!response.ok) {
+        console.warn("YouTube API Error:", response.status, response.statusText);
+        return null;
+    }
+    const data = await response.json();
+    if (data.items && data.items.length > 0) {
+      const item = data.items[0];
+      return {
+        title: item.snippet.title,
+        publishDate: item.snippet.publishedAt.split('T')[0],
+        viewCount: item.statistics.viewCount,
+        channelTitle: item.snippet.channelTitle,
+        description: item.snippet.description
+      };
+    }
+    return null;
+  } catch (error) {
+    console.warn("Failed to fetch YouTube details:", error);
+    return null;
+  }
 };
 
 /**
